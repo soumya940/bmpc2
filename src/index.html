@@ -1,0 +1,1340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="tauri-shim.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f6f8f8">
+<title>Nook — Your personal web library</title>
+<style>
+:root{color-scheme:light;--bg:#f5f7f7;--panel:#fff;--panel-2:#f8faf9;--text:#172321;--muted:#71807c;--line:#e5ece9;--accent:#16866b;--accent-soft:#e4f4ee;--shadow:0 10px 35px rgba(26,54,45,.07);--shadow-sm:0 3px 12px rgba(26,54,45,.06);--radius:18px;--sidebar:256px;--ease:cubic-bezier(.2,.75,.25,1)}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);overflow:hidden;transition:background .2s var(--ease),color .2s var(--ease);-webkit-user-select:none;user-select:none}
+input,textarea,select{user-select:text;-webkit-user-select:text}
+button,input,textarea,select{font:inherit}button{color:inherit}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 35%,transparent);outline-offset:2px}button{cursor:pointer}
+.app{height:100%;display:grid;grid-template-columns:var(--sidebar) minmax(0,1fr);gap:0}
+.sidebar{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-width:0;min-height:0;padding:20px 14px 12px;z-index:3;transition:background .2s,border-color .2s;overflow:hidden}
+.brand{display:flex;align-items:center;gap:11px;padding:0 10px 18px;flex:0 0 auto}
+.brand-mark{width:34px;height:34px;border-radius:12px;background:linear-gradient(145deg,var(--accent),color-mix(in srgb,var(--accent) 55%,#8c7bea));display:grid;place-items:center;color:white;box-shadow:0 5px 15px color-mix(in srgb,var(--accent) 26%,transparent)}
+.brand-mark svg{width:18px;height:18px}
+.brand-name{font-size:17px;font-weight:750;letter-spacing:-.5px}
+.brand-sub{font-size:10px;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;margin-top:1px}
+.side-search{position:relative;margin:0 3px 14px;flex:0 0 auto}
+.side-search svg{position:absolute;left:12px;top:11px;width:15px;height:15px;color:var(--muted)}
+.side-search input{width:100%;height:38px;border:1px solid var(--line);border-radius:11px;padding:0 12px 0 35px;background:var(--panel-2);color:var(--text)}
+
+/* Resizable Profiles / Collections Split Container */
+.side-split{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.side-pane{display:flex;flex-direction:column;min-height:64px;overflow:hidden}
+.side-pane-profiles{flex:0 0 var(--side-split,34%)}
+.side-pane-groups{flex:1 1 0%}
+.side-label{font-size:10px;font-weight:750;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);padding:0 10px;margin:4px 0 6px;display:flex;align-items:center;justify-content:space-between;flex:0 0 auto}
+.profile-list,.group-list{display:flex;flex-direction:column;gap:3px;overflow:auto;scrollbar-width:thin;min-height:0;flex:1;padding-right:2px}
+.side-splitter{flex:0 0 14px;display:flex;align-items:center;justify-content:center;cursor:row-resize;touch-action:none;margin:2px 0;border-radius:6px;transition:background .15s}
+.side-splitter:hover,.side-splitter.dragging{background:var(--panel-2)}
+.side-splitter-bar{width:38px;height:4px;border-radius:99px;background:var(--line);transition:background .15s,width .15s}
+.side-splitter:hover .side-splitter-bar,.side-splitter.dragging .side-splitter-bar{background:var(--accent);width:54px}
+
+.nav-item{border:0;background:transparent;width:100%;padding:8px 10px;border-radius:11px;display:flex;align-items:center;gap:9px;text-align:left;color:var(--muted);transition:background .16s,color .16s,transform .14s var(--ease);min-width:0;position:relative;touch-action:manipulation}
+.nav-item:hover{background:var(--panel-2);color:var(--text)}
+.nav-item.active{background:var(--accent-soft);color:var(--accent);font-weight:650}
+.nav-item.pressing{transform:scale(.97);background:var(--accent-soft)}
+.nav-dot{height:9px;width:9px;border-radius:50%;flex:0 0 auto;background:var(--item-color,var(--accent))}
+.nav-item .nav-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;font-size:13px}
+.nav-count{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;flex:0 0 auto}
+.nav-icon{width:17px;height:17px;display:grid;place-items:center;flex:0 0 auto}
+.star-mark{color:#e09f24;font-size:11px;flex:0 0 auto;line-height:1}
+
+/* Collection row with toggle switch */
+.group-row{display:flex;align-items:center;gap:4px;border-radius:11px;padding-right:6px;transition:background .16s,transform .14s var(--ease);min-width:0}
+.group-row:hover{background:var(--panel-2)}
+.group-row.active{background:var(--accent-soft)}
+.group-row.pressing{transform:scale(.97);background:var(--accent-soft)}
+.group-row .nav-item{flex:1;padding:8px 6px 8px 10px;background:transparent!important}
+.group-row.active .nav-item{color:var(--accent);font-weight:650}
+.group-row.disabled-group .nav-name{opacity:.55}
+.mini-switch{position:relative;width:30px;height:17px;border-radius:99px;border:1px solid var(--line);background:var(--panel-2);padding:0;flex:0 0 auto;transition:background .18s,border-color .18s}
+.mini-switch::after{content:'';position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:var(--muted);transition:transform .18s var(--ease),background .18s}
+.mini-switch[aria-checked="true"]{background:var(--accent);border-color:var(--accent)}
+.mini-switch[aria-checked="true"]::after{transform:translateX(13px);background:#fff}
+
+.side-actions{display:flex;flex-direction:column;gap:3px;padding-top:10px;border-top:1px solid var(--line);margin-top:8px;flex:0 0 auto}
+.side-actions .nav-item{font-size:13px;padding:7px 10px}
+.side-footer{padding:9px 8px 0;color:var(--muted);font-size:10px;line-height:1.45;flex:0 0 auto}
+
+.main{min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.topbar{height:70px;display:flex;align-items:center;justify-content:space-between;padding:0 28px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg) 85%,transparent);flex:0 0 auto;gap:12px}
+.breadcrumb{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:12px;min-width:0}
+.breadcrumb strong{color:var(--text);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.btn{border:1px solid var(--line);border-radius:11px;background:var(--panel);padding:8px 13px;display:inline-flex;align-items:center;justify-content:center;gap:7px;font-weight:620;font-size:12px;transition:transform .15s var(--ease),background .15s,border-color .15s,box-shadow .15s;white-space:nowrap}
+.btn:hover{transform:translateY(-1px);box-shadow:var(--shadow-sm)}
+.btn:active{transform:translateY(0)}
+.btn svg{width:15px;height:15px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:white;box-shadow:0 5px 14px color-mix(in srgb,var(--accent) 20%,transparent)}
+.btn.ghost{background:transparent}
+.btn.active-chip{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.btn.danger{color:#c34c4c;border-color:#e9caca;background:color-mix(in srgb,#c34c4c 6%,var(--panel))}
+.btn.small{padding:5px 9px;font-size:11px}
+.icon-btn{width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--panel);display:grid;place-items:center;color:var(--muted);transition:.15s}
+.icon-btn:hover{color:var(--text);background:var(--panel-2)}
+.icon-btn svg{width:16px;height:16px}
+
+.content-scroll{overflow:auto;min-height:0;flex:1;padding:24px 28px 40px;scroll-behavior:smooth;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--muted) 28%,transparent) transparent}
+.welcome{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:20px;flex-wrap:wrap}
+.eyebrow{color:var(--accent);font-size:10px;font-weight:750;text-transform:uppercase;letter-spacing:.14em;margin-bottom:6px}
+.page-title{font-size:clamp(22px,2.8vw,30px);letter-spacing:-1px;line-height:1.12;font-weight:760;margin:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.page-desc{color:var(--muted);margin:6px 0 0;font-size:13px}
+.quick-stats{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 13px;min-width:78px}
+.stat strong{display:block;font-size:16px;letter-spacing:-.4px}
+.stat span{font-size:10px;color:var(--muted)}
+
+/* Hidden collections strip & filter bar */
+.board-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.hidden-strip{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 11px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:11px;color:var(--muted)}
+.hidden-pill{border:1px solid var(--line);background:var(--panel-2);color:var(--text);border-radius:99px;padding:3px 9px;font-size:11px;display:inline-flex;align-items:center;gap:5px;transition:.15s}
+.hidden-pill:hover{border-color:var(--accent);color:var(--accent)}
+
+/* Board & Compressible Collection Panels */
+.board{display:flex;gap:14px;align-items:flex-start;overflow:auto;padding:2px 2px 18px;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--muted) 25%,transparent) transparent;min-height:240px}
+.group-panel{--group-color:var(--accent);position:relative;flex:0 0 auto;width:310px;min-width:150px;max-width:620px;min-height:210px;max-height:calc(100vh - 230px);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--group-color);border-radius:16px;padding:13px 14px;box-shadow:var(--shadow-sm);transition:box-shadow .18s,border-color .18s,background .18s}
+.group-panel:hover{box-shadow:var(--shadow)}
+.group-panel.resizing{transition:none;user-select:none}
+.group-panel-body{overflow:auto;min-height:0;flex:1;scrollbar-width:thin;padding-right:2px}
+.group-head{display:flex;align-items:flex-start;gap:8px;margin-bottom:8px;cursor:pointer;border-radius:10px;padding:3px 4px;margin:-3px -4px 8px;transition:background .15s,transform .14s var(--ease)}
+.group-head:hover{background:var(--panel-2)}
+.group-head.pressing{transform:scale(.98);background:var(--accent-soft)}
+.group-title-wrap{min-width:0;flex:1}
+.group-title{font-weight:720;font-size:14px;letter-spacing:-.2px;overflow-wrap:anywhere;display:flex;align-items:center;gap:5px}
+.group-desc{font-size:11px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
+.group-meta-bar{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:10px;color:var(--muted);margin:0 0 8px}
+.group-meta-bar select{max-width:118px;border:0;background:transparent;color:var(--muted);font-size:10px;cursor:pointer}
+
+/* Add Bookmark at TOP of collection */
+.add-to-group{width:100%;margin:0 0 9px;border:1px dashed var(--line);background:var(--panel-2);border-radius:10px;color:var(--muted);padding:7px 8px;font-size:11px;font-weight:600;transition:.15s;flex:0 0 auto}
+.add-to-group:hover{border-color:var(--group-color);color:var(--group-color);background:color-mix(in srgb,var(--group-color) 6%,transparent)}
+
+/* Custom Right-Edge & Corner Resize Handles */
+.panel-resizer-r{position:absolute;top:12px;right:-3px;bottom:16px;width:9px;cursor:ew-resize;touch-action:none;z-index:4;display:flex;align-items:center;justify-content:center}
+.panel-resizer-r::after{content:'';width:3px;height:32px;border-radius:99px;background:transparent;transition:background .15s}
+.group-panel:hover .panel-resizer-r::after,.panel-resizer-r:hover::after{background:color-mix(in srgb,var(--muted) 35%,transparent)}
+.panel-resizer-r:hover::after{background:var(--accent)}
+.panel-resizer-br{position:absolute;right:2px;bottom:2px;width:14px;height:14px;cursor:nwse-resize;touch-action:none;z-index:5;border-radius:0 0 14px 0}
+.panel-resizer-br::after{content:'';position:absolute;right:4px;bottom:4px;width:6px;height:6px;border-right:2px solid var(--line);border-bottom:2px solid var(--line);border-radius:1px;transition:border-color .15s}
+.group-panel:hover .panel-resizer-br::after{border-color:var(--muted)}
+
+/* Compact mode when width < 230px */
+.group-panel.compact{padding:10px 9px}
+.group-panel.compact .group-desc{display:none}
+.group-panel.compact .group-title{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.group-panel.compact .group-meta-bar{flex-direction:column;align-items:flex-start;gap:2px;margin-bottom:6px}
+.group-panel.compact .add-to-group{padding:5px 4px;font-size:10px;margin-bottom:7px}
+.group-panel.compact .bookmark{padding:6px 7px;gap:7px;border-radius:10px}
+.group-panel.compact .bookmark-logo{width:26px;height:26px;border-radius:8px;font-size:11px}
+.group-panel.compact .bookmark-logo .favicon{width:16px;height:16px}
+.group-panel.compact .bookmark-url,.group-panel.compact .bookmark-desc{display:none}
+.group-panel.compact .bookmark-name{font-size:11px}
+
+/* Bookmarks */
+.bookmark-list{display:flex;flex-direction:column;gap:7px}
+.bookmark{display:flex;align-items:center;gap:10px;min-width:0;padding:9px;border:1px solid var(--line);background:var(--panel-2);border-radius:12px;transition:transform .16s var(--ease),border-color .16s,background .16s,box-shadow .16s;position:relative;touch-action:manipulation}
+.bookmark:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--group-color,var(--accent)) 42%,var(--line));background:var(--panel)}
+.bookmark.pressing{transform:scale(.97);border-color:var(--accent);background:var(--accent-soft)}
+.bookmark.starred-highlight{border-color:color-mix(in srgb,#e09f24 65%,var(--line));background:color-mix(in srgb,#e09f24 7%,var(--panel-2));box-shadow:0 2px 10px color-mix(in srgb,#e09f24 12%,transparent)}
+.bookmark-logo{width:36px;height:36px;flex:0 0 auto;border-radius:11px;background:var(--logo-bg,var(--accent-soft));display:grid;place-items:center;overflow:hidden;color:var(--logo-fg,var(--accent));font-weight:800;font-size:14px;letter-spacing:-.5px}
+.bookmark-logo img{width:100%;height:100%;object-fit:cover}
+.bookmark-logo .favicon{width:21px;height:21px;object-fit:contain}
+.favicon-fallback{display:none;font-weight:800;font-size:14px}
+.bookmark-body{min-width:0;flex:1}
+.bookmark-name{font-weight:650;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:5px}
+.bookmark-url{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.bookmark-desc{font-size:11px;color:var(--muted);margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bookmark-go{position:absolute;inset:0;z-index:0;border-radius:12px}
+.bookmark-body,.bookmark-logo{position:relative;z-index:1;pointer-events:none}
+
+/* Full-Canvas Expanded Collection View */
+.expanded-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:18px;margin-bottom:18px;border-bottom:1px solid var(--line)}
+.expanded-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.expanded-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.expanded-grid .bookmark{align-items:flex-start;padding:13px;background:var(--panel);box-shadow:var(--shadow-sm)}
+.expanded-grid .bookmark:hover{box-shadow:var(--shadow)}
+.expanded-grid .bookmark-logo{width:42px;height:42px;border-radius:12px}
+.expanded-grid .bookmark-name{font-size:13px}
+
+.empty-group{border:1px dashed var(--line);border-radius:11px;padding:17px 10px;text-align:center;color:var(--muted);font-size:11px}
+.empty-group .empty-plus{display:block;font-size:20px;color:var(--group-color);margin-bottom:4px}
+.add-group-panel{flex:0 0 175px;min-height:150px;border:1px dashed var(--line);border-radius:16px;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;transition:.15s}
+.add-group-panel:hover{background:var(--panel);border-color:var(--accent);color:var(--accent)}
+.add-group-panel .plus{font-size:25px;font-weight:300}
+
+.search-results{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-top:14px}
+.search-result{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px;display:flex;gap:11px;align-items:center;min-width:0;position:relative;transition:transform .15s,border-color .15s}
+.search-result:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.search-result.starred-highlight{border-color:color-mix(in srgb,#e09f24 65%,var(--line));background:color-mix(in srgb,#e09f24 6%,var(--panel))}
+.search-result .meta{font-size:10px;color:var(--muted);margin-top:3px}
+.search-result .open-link{color:var(--accent);font-size:11px;font-weight:650;text-decoration:none}
+.no-results{text-align:center;color:var(--muted);padding:48px 15px}
+.no-results strong{display:block;color:var(--text);font-size:15px;margin-bottom:5px}
+
+/* Floating Context / Long-Press Menu */
+.ctx-menu{position:fixed;z-index:50;min-width:210px;max-width:270px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 48px rgba(0,0,0,.18);padding:6px;display:none;flex-direction:column;gap:2px;animation:ctxIn .14s var(--ease)}
+.ctx-menu.open{display:flex}
+@keyframes ctxIn{from{opacity:0;transform:scale(.95) translateY(-4px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.ctx-head{padding:6px 10px 7px;font-size:11px;font-weight:700;color:var(--muted);border-bottom:1px solid var(--line);margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctx-item{border:0;background:transparent;width:100%;padding:8px 10px;border-radius:9px;display:flex;align-items:center;gap:9px;text-align:left;font-size:12px;font-weight:550;color:var(--text);transition:background .12s,color .12s}
+.ctx-item:hover:not(:disabled){background:var(--panel-2);color:var(--accent)}
+.ctx-item:disabled{opacity:.4;cursor:not-allowed}
+.ctx-item.danger{color:#c34c4c}
+.ctx-item.danger:hover:not(:disabled){background:color-mix(in srgb,#c34c4c 9%,var(--panel));color:#c34c4c}
+.ctx-sep{height:1px;background:var(--line);margin:4px 6px}
+.ctx-ico{width:16px;text-align:center;flex:0 0 auto;font-size:13px}
+
+/* Modals & Settings */
+.overlay{position:fixed;inset:0;background:rgba(10,22,19,.38);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:18px;z-index:40;opacity:0;visibility:hidden;transition:opacity .18s,visibility .18s}
+.overlay.open{opacity:1;visibility:visible}
+.modal{width:min(520px,100%);max-height:min(90vh,760px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:0 25px 80px rgba(0,0,0,.2);padding:22px;transform:translateY(10px) scale(.99);transition:transform .2s var(--ease);color:var(--text)}
+.overlay.open .modal{transform:translateY(0) scale(1)}
+.modal.wide{width:min(680px,100%)}
+.modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;margin-bottom:18px}
+.modal-title{font-size:18px;font-weight:760;letter-spacing:-.5px}
+.modal-sub{font-size:12px;color:var(--muted);margin-top:4px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field.full{grid-column:1/-1}
+.field label{font-size:11px;font-weight:680;color:var(--muted)}
+.field input,.field textarea,.field select{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 11px;background:var(--panel-2);color:var(--text);min-width:0}
+.field textarea{min-height:76px;resize:vertical}
+.field input[type=file]{font-size:11px}
+.hint{font-size:10px;color:var(--muted)}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:19px;padding-top:14px;border-top:1px solid var(--line)}
+.color-row{display:flex;gap:8px;flex-wrap:wrap}
+.swatch{width:27px;height:27px;border-radius:9px;border:2px solid var(--panel);box-shadow:0 0 0 1px var(--line);padding:0}
+.swatch.active{box-shadow:0 0 0 2px var(--accent)}
+.theme-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.theme-option{border:1px solid var(--line);border-radius:12px;background:var(--panel-2);padding:9px;text-align:left;font-size:11px}
+.theme-option.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.theme-preview{height:33px;border-radius:7px;margin-bottom:7px;border:1px solid rgba(0,0,0,.05)}
+.theme-option small{display:block;color:var(--muted);font-size:9px}
+.behavior-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.behavior-option{border:1px solid var(--line);border-radius:12px;background:var(--panel-2);padding:11px;text-align:left;font-size:12px;font-weight:650;transition:.15s}
+.behavior-option small{display:block;font-weight:400;color:var(--muted);font-size:10px;margin-top:4px;line-height:1.4}
+.behavior-option.active{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.panel-section{border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+.panel-section h3{font-size:12px;margin:0 0 5px}
+.panel-section p{font-size:11px;color:var(--muted);margin:0 0 10px}
+.activity-list,.trash-list{display:flex;flex-direction:column;gap:8px;max-height:48vh;overflow:auto}
+.activity-item,.trash-item{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:11px;background:var(--panel-2)}
+.activity-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:0 0 auto}
+.activity-copy,.trash-copy{min-width:0;flex:1}
+.activity-copy strong,.trash-copy strong{display:block;font-size:11px}
+.activity-copy span,.trash-copy span{display:block;color:var(--muted);font-size:10px;margin-top:2px}
+.restore-note{font-size:10px;color:#b7791f;margin-top:4px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translate(-50%,15px);background:var(--text);color:var(--panel);padding:10px 15px;border-radius:12px;font-size:12px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:.2s;z-index:60}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.empty-state{max-width:490px;margin:8vh auto 0;text-align:center;padding:20px}
+.empty-illustration{height:78px;width:78px;border-radius:24px;margin:0 auto 16px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-size:32px}
+.empty-state h2{font-size:20px;margin:0 0 7px;letter-spacing:-.5px}
+.empty-state p{color:var(--muted);font-size:12px;line-height:1.6;margin:0 auto 17px;max-width:370px}
+.muted-link{border:0;background:none;color:var(--accent);font-size:11px;font-weight:650;padding:2px 4px}
+.mobile-menu{display:none}
+.mobile-backdrop{display:none;position:fixed;inset:0;background:rgba(10,22,19,.32);z-index:2}
+.mobile-backdrop.open{display:block}
+
+/* Seven deliberately restrained palettes */
+body[data-theme="mint"]{--bg:#f1f8f5;--panel:#fff;--panel-2:#f6fbf8;--text:#18332a;--muted:#71877e;--line:#dfece5;--accent:#168c68;--accent-soft:#e2f4eb}
+body[data-theme="lavender"]{--bg:#f6f4fb;--panel:#fff;--panel-2:#faf8ff;--text:#29243b;--muted:#827b98;--line:#e9e4f2;--accent:#7862c8;--accent-soft:#eee9fc}
+body[data-theme="sky"]{--bg:#f1f7fb;--panel:#fff;--panel-2:#f7fbff;--text:#1c2e40;--muted:#73869a;--line:#e0eaf2;--accent:#3987c6;--accent-soft:#e4f2fc}
+body[data-theme="midnight"]{color-scheme:dark;--bg:#10171d;--panel:#18232b;--panel-2:#1d2a33;--text:#e8f1f5;--muted:#94a8b3;--line:#2b3b46;--accent:#42a9e6;--accent-soft:#1d3a4c;--shadow:0 10px 35px rgba(0,0,0,.22);--shadow-sm:0 3px 12px rgba(0,0,0,.16)}
+body[data-theme="forest"]{color-scheme:dark;--bg:#101a17;--panel:#182620;--panel-2:#1f3028;--text:#e8f3eb;--muted:#98afa0;--line:#30453a;--accent:#55ba85;--accent-soft:#203d2e;--shadow:0 10px 35px rgba(0,0,0,.24);--shadow-sm:0 3px 12px rgba(0,0,0,.18)}
+body[data-theme="neon"]{color-scheme:dark;--bg:#111322;--panel:#1a1d30;--panel-2:#20243a;--text:#edf0ff;--muted:#a0a5c1;--line:#343853;--accent:#7b91ff;--accent-soft:#292f55;--shadow:0 10px 35px rgba(0,0,0,.25);--shadow-sm:0 3px 12px rgba(0,0,0,.2)}
+
+@media(max-width:850px){:root{--sidebar:228px}.topbar{padding:0 18px}.content-scroll{padding:20px 18px 34px}}
+@media(max-width:650px){body{overflow:auto}.app{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);height:100dvh}.sidebar{position:fixed;left:0;top:0;bottom:0;width:min(290px,86vw);transform:translateX(-105%);transition:transform .2s var(--ease);box-shadow:var(--shadow);padding-top:16px}.sidebar.mobile-open{transform:translateX(0)}.main{grid-row:2;min-height:0}.topbar{height:60px;padding:0 13px}.mobile-menu{display:grid}.breadcrumb{gap:6px}.breadcrumb .crumb-prefix{display:none}.top-actions .btn .btn-label{display:none}.top-actions .btn{width:36px;height:36px;padding:0}.content-scroll{padding:18px 13px 30px}.welcome{align-items:flex-start;flex-direction:column}.quick-stats{width:100%}.stat{flex:1}.add-group-panel{flex-basis:135px}.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}.theme-grid{grid-template-columns:repeat(2,1fr)}.behavior-grid{grid-template-columns:1fr}.overlay{padding:10px}.modal{padding:18px;border-radius:17px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}}
+</style>
+</head>
+<body data-theme="pearl">
+<div class="mobile-backdrop" id="mobileBackdrop"></div>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H20v15H6.5A2.5 2.5 0 0 1 4 16.5z"/><path d="M4 7h13M8 9.5h7M8 13h7"/></svg></div>
+      <div><div class="brand-name">Nook</div><div class="brand-sub">Your web library</div></div>
+    </div>
+    <div class="side-search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+      <input id="globalSearch" type="search" placeholder="Find anything… (Ctrl+K)" autocomplete="off" aria-label="Search bookmarks">
+    </div>
+
+    <div class="side-split" id="sideSplit">
+      <div class="side-pane side-pane-profiles" id="paneProfiles">
+        <div class="side-label"><span>Profiles</span><button class="muted-link" id="addProfileBtn">＋ Add</button></div>
+        <div class="profile-list" id="profileList"></div>
+      </div>
+
+      <div class="side-splitter" id="sideSplitter" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Resize profiles and collections boundary" title="Drag or use Up/Down arrow keys to resize">
+        <div class="side-splitter-bar"></div>
+      </div>
+
+      <div class="side-pane side-pane-groups" id="paneGroups">
+        <div class="side-label"><span>Collections</span><button class="muted-link" id="addGroupSide">＋ Add</button></div>
+        <div class="group-list" id="groupList"></div>
+      </div>
+    </div>
+
+    <div class="side-actions">
+      <button class="nav-item" id="allBookmarksBtn"><span class="nav-icon">◫</span><span class="nav-name">All bookmarks</span><span class="nav-count" id="allCount">0</span></button>
+      <button class="nav-item" id="activityBtn"><span class="nav-icon">◷</span><span class="nav-name">Activity history</span></button>
+      <button class="nav-item" id="trashBtn"><span class="nav-icon">▤</span><span class="nav-name">Trash</span><span class="nav-count" id="trashCount">0</span></button>
+      <button class="nav-item" id="settingsBtn"><span class="nav-icon">⚙</span><span class="nav-name">Settings</span></button>
+    </div>
+    <div class="side-footer">Long-press or right-click any item for options · Saved on this device</div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="breadcrumb">
+        <button class="icon-btn mobile-menu" id="mobileMenu" aria-label="Open menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+        <span class="crumb-prefix">Nook&nbsp; /</span>
+        <strong id="crumbTitle">Personal</strong>
+      </div>
+      <div class="top-actions">
+        <button class="btn ghost" id="starBehaviorQuickBtn" title="Configure Star behaviour"><span>★</span><span class="btn-label">Star rules</span></button>
+        <button class="btn ghost" id="newGroupBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H10l2 2h5.5A2.5 2.5 0 0 1 20 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5z"/><path d="M12 10v6m-3-3h6"/></svg><span class="btn-label">New collection</span></button>
+        <button class="btn primary" id="newBookmarkBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span class="btn-label">Add bookmark</span></button>
+      </div>
+    </header>
+    <section class="content-scroll" id="contentScroll" tabindex="-1"><div id="mainContent"></div></section>
+  </main>
+</div>
+
+<div class="ctx-menu" id="ctxMenu" role="menu" aria-hidden="true"></div>
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal" id="modal"></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="importFile" accept=".zip,.nook,.json,application/zip,application/json" hidden>
+
+<script>
+(()=>{
+'use strict';
+const STORE_KEY='nook.bookmarks.v1';
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
+const now=()=>Date.now();
+const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const themes=[
+  ['pearl','Pearl','light','#f5f7f7','#16866b'],
+  ['mint','Forest mint','light','#f1f8f5','#168c68'],
+  ['lavender','Soft lavender','light','#f6f4fb','#7862c8'],
+  ['sky','Cloud blue','light','#f1f7fb','#3987c6'],
+  ['midnight','Midnight blue','dark','#10171d','#42a9e6'],
+  ['forest','Deep forest','dark','#101a17','#55ba85'],
+  ['neon','Neon dusk','dark','#111322','#7b91ff']
+];
+const palette=['#16866b','#278b78','#3987c6','#7862c8','#b16dba','#d18b4a','#d16c72','#687c90'];
+const starBehaviors=[
+  ['pin-highlight','Pin to top + Highlight','Starred links stay at the top and get an accent highlight.'],
+  ['pin','Pin to top','Starred links always stay at the top of their collection.'],
+  ['highlight','Highlight only','Keep current sort order, but highlight starred cards.']
+];
+
+function blankState(){
+  const p={
+    id:uid(),name:'Personal',color:'#16866b',starred:false,
+    groups:[{id:uid(),name:'Quick access',description:'Your frequently visited places',color:'#16866b',enabled:true,starred:false,width:310,bookmarks:[]}]
+  };
+  return{
+    version:2,profiles:[p],activeProfileId:p.id,activeGroupId:p.groups[0].id,
+    theme:'pearl',trash:[],history:[],
+    ui:{view:'board',search:'',contentTop:0,boardLeft:0,profileScroll:0,groupScroll:0,sidebarSplit:34,starBehavior:'pin-highlight',starredOnly:false}
+  };
+}
+
+function migrateState(s){
+  if(!s||!Array.isArray(s.profiles))return blankState();
+  s.trash??=[];s.history??=[];s.ui??={};s.theme??='pearl';
+  s.ui.view??='board';
+  s.ui.sidebarSplit=typeof s.ui.sidebarSplit==='number'?Math.min(80,Math.max(15,s.ui.sidebarSplit)):34;
+  s.ui.starBehavior??='pin-highlight';
+  s.ui.starredOnly??=false;
+  for(const p of s.profiles){
+    p.starred=!!p.starred;
+    p.groups=Array.isArray(p.groups)?p.groups:[];
+    for(const g of p.groups){
+      g.enabled=g.enabled!==false;
+      g.starred=!!g.starred;
+      g.bookmarks=Array.isArray(g.bookmarks)?g.bookmarks:[];
+      for(const b of g.bookmarks){b.starred=!!b.starred;}
+    }
+  }
+  return s;
+}
+
+function load(){
+  try{
+    const raw=localStorage.getItem(STORE_KEY);
+    if(!raw)return blankState();
+    return migrateState(JSON.parse(raw));
+  }catch(e){return blankState()}
+}
+
+let state=load(),toastTimer=null,modalFocus=null,suppressClickUntil=0;
+
+function save(){
+  try{localStorage.setItem(STORE_KEY,JSON.stringify(state))}
+  catch(e){showToast('Storage is full. Remove large images or export a backup.')}
+}
+function activeProfile(){return state.profiles.find(p=>p.id===state.activeProfileId)||state.profiles[0]}
+function activeGroup(){return activeProfile()?.groups.find(g=>g.id===state.activeGroupId)||activeProfile()?.groups[0]}
+
+function record(action,detail){
+  state.history.unshift({id:uid(),action,detail,time:now()});
+  state.history=state.history.filter(x=>now()-x.time<30*864e5).slice(0,120);
+  save();
+}
+function purgeTrash(){
+  const cutoff=now()-7*864e5;
+  const old=state.trash.filter(x=>x.deletedAt<cutoff);
+  if(old.length){
+    state.trash=state.trash.filter(x=>x.deletedAt>=cutoff);
+    record('Trash auto-cleaned',`${old.length} item${old.length===1?'':'s'} permanently removed after 7 days`);
+  }
+}
+function setTheme(name){state.theme=name;document.body.dataset.theme=name;save();}
+function applySidebarSplit(){
+  const pct=Math.min(80,Math.max(15,state.ui.sidebarSplit||34));
+  state.ui.sidebarSplit=pct;
+  $('#paneProfiles').style.setProperty('--side-split',pct+'%');
+}
+function showToast(msg){
+  const t=$('#toast');t.textContent=msg;t.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2500);
+}
+function openModal(html,wide=false){
+  closeCtxMenu();
+  const o=$('#overlay'),m=$('#modal');
+  m.classList.toggle('wide',wide);m.innerHTML=html;o.classList.add('open');
+  modalFocus=m.querySelector('input,select,textarea,button');
+  setTimeout(()=>modalFocus?.focus(),30);
+}
+function closeModal(){$('#overlay').classList.remove('open');$('#modal').innerHTML='';}
+function colorPicker(value){return `<div class="color-row">${palette.map(c=>`<button type="button" class="swatch ${value===c?'active':''}" data-color="${c}" style="background:${c}" aria-label="Choose ${c}"></button>`).join('')}</div>`}
+
+function getLogo(bookmark){
+  if(bookmark.image)return `<img src="${bookmark.image}" alt="" loading="lazy">`;
+  const letter=(bookmark.title||bookmark.url||'?').trim().charAt(0).toUpperCase()||'?';
+  let hash=0;for(const c of (bookmark.title||letter))hash=(hash*31+c.charCodeAt(0))>>>0;
+  const bg=bookmark.color||palette[hash%palette.length];
+  const fav=`https://www.google.com/s2/favicons?domain_url=${encodeURIComponent(bookmark.url)}&sz=128`;
+  return `<img class="favicon" src="${fav}" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"><span class="favicon-fallback" style="--logo-bg:${bg}22;--logo-fg:${bg};background:${bg}22;color:${bg};width:100%;height:100%;place-items:center">${escapeHTML(letter)}</span>`;
+}
+function normalizedUrl(value){let v=value.trim();if(!v)return'';if(!/^https?:\/\//i.test(v))v='https://'+v;try{return new URL(v).href}catch(e){return''}}
+function domainOf(url){try{return new URL(url).hostname.replace(/^www\./,'')}catch(e){return url}}
+function visibleBookmarkCount(p){return p.groups.reduce((n,g)=>n+g.bookmarks.length,0)}
+
+/* Ordering helpers with Starred pinning */
+function orderedProfiles(){
+  return [...state.profiles.filter(p=>p.starred),...state.profiles.filter(p=>!p.starred)];
+}
+function orderedGroups(p){
+  if(!p)return[];
+  return [...p.groups.filter(g=>g.starred),...p.groups.filter(g=>!g.starred)];
+}
+function orderedBookmarks(g){
+  const list=[...g.bookmarks];
+  const sortMode=g.sort||'recent';
+  const compare=(a,b)=>{
+    if(sortMode==='manual')return 0;
+    if(sortMode==='frequent')return (b.visits||0)-(a.visits||0);
+    if(sortMode==='alpha')return a.title.localeCompare(b.title);
+    return (b.createdAt||0)-(a.createdAt||0);
+  };
+  const pinStarred=state.ui.starBehavior==='pin'||state.ui.starBehavior==='pin-highlight';
+  if(pinStarred){
+    const s=list.filter(b=>b.starred), u=list.filter(b=>!b.starred);
+    if(sortMode!=='manual'){s.sort(compare);u.sort(compare);}
+    return [...s,...u];
+  }
+  if(sortMode!=='manual')list.sort(compare);
+  return list;
+}
+function shouldHighlightStar(b){
+  return !!b.starred && (state.ui.starBehavior==='highlight'||state.ui.starBehavior==='pin-highlight');
+}
+
+/* Sidebar Rendering */
+function renderSidebar(){
+  const p=activeProfile();
+  const profs=orderedProfiles();
+  $('#profileList').innerHTML=profs.map(x=>`
+    <button class="nav-item ${x.id===p?.id&&(state.ui.view==='board'||state.ui.view==='collection')?'active':''}"
+      data-profile="${x.id}" data-ctx-type="profile" data-ctx-id="${x.id}">
+      <span class="nav-dot" style="--item-color:${x.color||'var(--accent)'}"></span>
+      <span class="nav-name">${escapeHTML(x.name)}</span>
+      ${x.starred?'<span class="star-mark" title="Starred profile">★</span>':''}
+      <span class="nav-count">${visibleBookmarkCount(x)}</span>
+    </button>`).join('')||'<div class="hint" style="padding:10px">No profiles yet.</div>';
+
+  const groups=orderedGroups(p);
+  $('#groupList').innerHTML=groups.map(g=>{
+    const isExpanded=state.ui.view==='collection'&&state.activeGroupId===g.id;
+    return `<div class="group-row ${isExpanded?'active':''} ${g.enabled===false?'disabled-group':''}" data-ctx-type="group" data-ctx-id="${g.id}">
+      <button class="nav-item" data-group="${g.id}" title="Click to open full collection view">
+        <span class="nav-icon" style="color:${g.color||'var(--accent)'}">▦</span>
+        <span class="nav-name">${escapeHTML(g.name)}</span>
+        ${g.starred?'<span class="star-mark" title="Starred collection">★</span>':''}
+        <span class="nav-count">${g.bookmarks.length}</span>
+      </button>
+      <button class="mini-switch" role="switch" aria-checked="${g.enabled!==false?'true':'false'}"
+        data-toggle-group="${g.id}" title="${g.enabled!==false?'Hide on profile board':'Show on profile board'}"
+        aria-label="Toggle ${escapeHTML(g.name)} on board"></button>
+    </div>`;
+  }).join('')||'<div class="hint" style="padding:10px">Create a collection to start.</div>';
+
+  $('#allCount').textContent=state.profiles.reduce((n,x)=>n+visibleBookmarkCount(x),0);
+  $('#trashCount').textContent=state.trash.length;
+  $('#allBookmarksBtn').classList.toggle('active',state.ui.view==='all');
+  $('#activityBtn').classList.toggle('active',state.ui.view==='activity');
+  $('#trashBtn').classList.toggle('active',state.ui.view==='trash');
+  $('#settingsBtn').classList.toggle('active',state.ui.view==='settings');
+
+  const g=activeGroup();
+  $('#crumbTitle').textContent=
+    state.ui.view==='trash'?'Trash':
+    state.ui.view==='activity'?'Activity history':
+    state.ui.view==='settings'?'Settings':
+    state.ui.view==='all'?'All bookmarks':
+    state.ui.view==='collection'&&g?`${p?.name||'Nook'} / ${g.name}`:
+    p?.name||'Nook';
+
+  $('#profileList').scrollTop=state.ui.profileScroll||0;
+  $('#groupList').scrollTop=state.ui.groupScroll||0;
+}
+
+/* Bookmark Card */
+function cardHTML(b,g,pId,showDesc=false){
+  const date=b.createdAt?new Date(b.createdAt).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'';
+  const hl=shouldHighlightStar(b)?'starred-highlight':'';
+  return `<article class="bookmark ${hl}" data-bookmark-id="${b.id}" data-ctx-type="bookmark" data-ctx-id="${b.id}" data-ctx-group="${g.id}" data-ctx-profile="${pId}"
+    title="${escapeHTML((b.description||b.title)+(date?' · Bookmarked '+date:''))}">
+    <a class="bookmark-go" href="${escapeHTML(b.url)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${escapeHTML(b.title)}"></a>
+    <div class="bookmark-logo">${getLogo(b)}</div>
+    <div class="bookmark-body">
+      <div class="bookmark-name">${b.starred?'<span class="star-mark">★</span>':''}<span>${escapeHTML(b.title)}</span></div>
+      <div class="bookmark-url">${escapeHTML(domainOf(b.url))}</div>
+      ${showDesc&&b.description?`<div class="bookmark-desc">${escapeHTML(b.description)}</div>`:''}
+    </div>
+  </article>`;
+}
+
+/* Board Collection Panel */
+function groupHTML(g,pId){
+  let items=orderedBookmarks(g);
+  if(state.ui.starredOnly)items=items.filter(b=>b.starred);
+  const w=Math.min(620,Math.max(150,g.width||310));
+  const isCompact=w<230;
+  return `<section class="group-panel ${isCompact?'compact':''}" data-group-panel="${g.id}" style="--group-color:${g.color||'var(--accent)'};width:${w}px;${g.height?`height:${g.height}px;`:''}">
+    <div class="group-head" data-open-group="${g.id}" data-ctx-type="group" data-ctx-id="${g.id}" title="Click to expand full view · Long-press or right-click for options">
+      <div class="group-title-wrap">
+        <div class="group-title">${g.starred?'<span class="star-mark">★</span>':''}<span>${escapeHTML(g.name)}</span></div>
+        ${g.description?`<div class="group-desc">${escapeHTML(g.description)}</div>`:''}
+      </div>
+    </div>
+    <div class="group-meta-bar">
+      <span>${items.length} bookmark${items.length===1?'':'s'}</span>
+      <select data-sort-group="${g.id}" aria-label="Sort bookmarks">
+        <option value="recent" ${(!g.sort||g.sort==='recent')?'selected':''}>Recent first</option>
+        <option value="frequent" ${g.sort==='frequent'?'selected':''}>Most used</option>
+        <option value="alpha" ${g.sort==='alpha'?'selected':''}>A–Z</option>
+        <option value="manual" ${g.sort==='manual'?'selected':''}>Custom order</option>
+      </select>
+    </div>
+    <button class="add-to-group" data-add-to-group="${g.id}">＋ Add bookmark</button>
+    <div class="group-panel-body">
+      <div class="bookmark-list">${items.map(b=>cardHTML(b,g,pId,false)).join('')||`<div class="empty-group"><span class="empty-plus">＋</span>${state.ui.starredOnly?'No starred bookmarks':'No bookmarks yet'}</div>`}</div>
+    </div>
+    <div class="panel-resizer-r" data-resize-r="${g.id}" title="Drag to compress or widen collection"></div>
+    <div class="panel-resizer-br" data-resize-br="${g.id}" title="Drag to resize collection"></div>
+  </section>`;
+}
+
+function welcomeHTML(p){
+  return `<div class="welcome">
+    <div>
+      <div class="eyebrow">Your personal web library</div>
+      <h1 class="page-title">${p?.starred?'<span class="star-mark" style="font-size:20px">★</span>':''}${escapeHTML(p?.name||'Welcome to Nook')}</h1>
+      <p class="page-desc">A calm place for all the links you want to find again.</p>
+    </div>
+    <div class="quick-stats">
+      <div class="stat"><strong>${p?visibleBookmarkCount(p):0}</strong><span>Bookmarks</span></div>
+      <div class="stat"><strong>${p?.groups.length||0}</strong><span>Collections</span></div>
+      <div class="stat"><strong>${state.profiles.length}</strong><span>Profiles</span></div>
+    </div>
+  </div>`;
+}
+
+function renderBoard(){
+  const p=activeProfile();
+  if(!p){
+    $('#mainContent').innerHTML=`<div class="empty-state"><div class="empty-illustration">＋</div><h2>Create your first profile</h2><p>Profiles keep different areas of your web life neatly separated.</p><button class="btn primary" id="emptyCreateProfile">Create profile</button></div>`;
+    return;
+  }
+  if(state.ui.view==='all'){renderAll();return}
+  if(state.ui.view==='activity'){renderActivity();return}
+  if(state.ui.view==='trash'){renderTrash();return}
+  if(state.ui.view==='settings'){renderSettings();return}
+  if(state.ui.view==='collection'){renderExpandedCollection();return}
+
+  const q=(state.ui.search||'').trim().toLowerCase();
+  const allGroups=orderedGroups(p);
+  if(q){
+    const results=[];
+    for(const g of allGroups)for(const b of g.bookmarks)
+      if([b.title,b.url,b.description,g.name].join(' ').toLowerCase().includes(q))results.push({b,g});
+    $('#mainContent').innerHTML=welcomeHTML(p)+`<div class="eyebrow" style="margin:0 0 10px">Search results · ${results.length}</div>`+(results.length?`<div class="search-results">${results.map(({b,g})=>`<div class="search-result ${shouldHighlightStar(b)?'starred-highlight':''}" data-ctx-type="bookmark" data-ctx-id="${b.id}" data-ctx-group="${g.id}" data-ctx-profile="${p.id}"><div class="bookmark-logo">${getLogo(b)}</div><div style="min-width:0;flex:1"><div class="bookmark-name">${b.starred?'<span class="star-mark">★</span>':''}${escapeHTML(b.title)}</div><div class="meta">${escapeHTML(g.name)} · ${escapeHTML(domainOf(b.url))}</div><a class="open-link" href="${escapeHTML(b.url)}" target="_blank" rel="noopener noreferrer">Open website ↗</a></div></div>`).join('')}</div>`:`<div class="no-results"><strong>No matches found</strong>Try another name, URL, or description.</div>`);
+    return;
+  }
+
+  const enabledGroups=allGroups.filter(g=>g.enabled!==false);
+  const hiddenGroups=allGroups.filter(g=>g.enabled===false);
+
+  const toolbarHTML=`<div class="board-toolbar">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <button class="btn small ${state.ui.starredOnly?'active-chip':''}" id="toggleStarredFilter">★ Starred only</button>
+    </div>
+    ${hiddenGroups.length?`<div class="hidden-strip">
+      <span>${hiddenGroups.length} hidden:</span>
+      ${hiddenGroups.map(g=>`<button class="hidden-pill" data-toggle-group="${g.id}" title="Show ${escapeHTML(g.name)}">＋ ${escapeHTML(g.name)}</button>`).join('')}
+      <button class="muted-link" id="showAllGroupsBtn">Show all</button>
+    </div>`:''}
+  </div>`;
+
+  $('#mainContent').innerHTML=welcomeHTML(p)+toolbarHTML+`<div class="board" id="board">${enabledGroups.map(g=>groupHTML(g,p.id)).join('')}<button class="add-group-panel" id="addGroupCard"><span class="plus">＋</span><span>New collection</span></button></div>`;
+  const board=$('#board');
+  if(board){
+    board.scrollLeft=state.ui.boardLeft||0;
+    board.addEventListener('scroll',()=>{state.ui.boardLeft=board.scrollLeft;save()},{passive:true});
+  }
+}
+
+/* Full-Canvas Expanded Collection View */
+function renderExpandedCollection(){
+  const p=activeProfile();
+  const g=activeGroup();
+  if(!p||!g){state.ui.view='board';renderBoard();return;}
+  let items=orderedBookmarks(g);
+  if(state.ui.starredOnly)items=items.filter(b=>b.starred);
+  const q=(state.ui.search||'').trim().toLowerCase();
+  if(q)items=items.filter(b=>[b.title,b.url,b.description].join(' ').toLowerCase().includes(q));
+
+  $('#mainContent').innerHTML=`
+    <div class="expanded-header">
+      <div>
+        <button class="btn small ghost" id="backToBoardBtn" style="margin-bottom:10px">← Back to profile board</button>
+        <h1 class="page-title">
+          <span class="nav-dot" style="--item-color:${g.color||'var(--accent)'};width:12px;height:12px"></span>
+          ${g.starred?'<span class="star-mark" style="font-size:20px">★</span>':''}
+          <span>${escapeHTML(g.name)}</span>
+        </h1>
+        ${g.description?`<p class="page-desc">${escapeHTML(g.description)}</p>`:''}
+      </div>
+      <div class="expanded-controls">
+        <button class="btn small ${state.ui.starredOnly?'active-chip':''}" id="toggleStarredFilter">★ Starred only</button>
+        <select class="btn small" data-sort-group="${g.id}" aria-label="Sort bookmarks">
+          <option value="recent" ${(!g.sort||g.sort==='recent')?'selected':''}>Recent first</option>
+          <option value="frequent" ${g.sort==='frequent'?'selected':''}>Most used</option>
+          <option value="alpha" ${g.sort==='alpha'?'selected':''}>A–Z</option>
+          <option value="manual" ${g.sort==='manual'?'selected':''}>Custom order</option>
+        </select>
+        <button class="btn primary small" data-add-to-group="${g.id}">＋ Add bookmark</button>
+      </div>
+    </div>
+    ${items.length?`<div class="expanded-grid" style="--group-color:${g.color||'var(--accent)'}">${items.map(b=>cardHTML(b,g,p.id,true)).join('')}</div>`:`<div class="no-results"><strong>${state.ui.starredOnly?'No starred bookmarks here':'This collection is empty'}</strong>Click “＋ Add bookmark” above to save your first website.</div>`}
+  `;
+}
+
+function renderAll(){
+  const cards=[];
+  for(const p of state.profiles)for(const g of p.groups)for(const b of g.bookmarks)cards.push({p,g,b});
+  const q=(state.ui.search||'').toLowerCase();
+  let filtered=q?cards.filter(x=>[x.p.name,x.g.name,x.b.title,x.b.url,x.b.description].join(' ').toLowerCase().includes(q)):cards;
+  if(state.ui.starredOnly)filtered=filtered.filter(x=>x.b.starred);
+  $('#mainContent').innerHTML=`<div class="welcome">
+    <div><div class="eyebrow">Across all profiles</div><h1 class="page-title">All bookmarks</h1><p class="page-desc">Every saved link, in one searchable place.</p></div>
+    <div class="quick-stats">
+      <button class="btn small ${state.ui.starredOnly?'active-chip':''}" id="toggleStarredFilter">★ Starred only</button>
+      <div class="stat"><strong>${cards.length}</strong><span>Total links</span></div>
+      <div class="stat"><strong>${state.profiles.length}</strong><span>Profiles</span></div>
+    </div>
+  </div>`+(filtered.length?`<div class="search-results">${filtered.map(({p,g,b})=>`<div class="search-result ${shouldHighlightStar(b)?'starred-highlight':''}" data-ctx-type="bookmark" data-ctx-id="${b.id}" data-ctx-group="${g.id}" data-ctx-profile="${p.id}"><div class="bookmark-logo">${getLogo(b)}</div><div style="min-width:0;flex:1"><div class="bookmark-name">${b.starred?'<span class="star-mark">★</span>':''}${escapeHTML(b.title)}</div><div class="meta">${escapeHTML(p.name)} / ${escapeHTML(g.name)} · ${escapeHTML(domainOf(b.url))}</div><a class="open-link" href="${escapeHTML(b.url)}" target="_blank" rel="noopener noreferrer">Open website ↗</a></div></div>`).join('')}</div>`:`<div class="no-results"><strong>No bookmarks found</strong>Add a link or clear your filter to see bookmarks.</div>`);
+}
+
+function timeAgo(t){
+  const d=now()-t;
+  if(d<60000)return'just now';
+  if(d<3600000)return Math.floor(d/60000)+' min ago';
+  if(d<86400000)return Math.floor(d/3600000)+' hr ago';
+  return new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+}
+
+function renderActivity(){
+  const events=state.history;
+  $('#mainContent').innerHTML=`<div class="welcome"><div><div class="eyebrow">Your Nook memory</div><h1 class="page-title">Activity history</h1><p class="page-desc">A short record of changes made in this browser.</p></div><button class="btn" id="clearHistoryBtn">Clear history</button></div><div class="activity-list">${events.length?events.map(x=>`<div class="activity-item"><span class="activity-dot"></span><div class="activity-copy"><strong>${escapeHTML(x.action)}</strong><span>${escapeHTML(x.detail)}</span></div><span class="hint">${timeAgo(x.time)}</span></div>`).join(''):`<div class="no-results"><strong>No activity yet</strong>Your recent changes will appear here.</div>`}</div>`;
+}
+
+function renderTrash(){
+  const entries=[...state.trash].sort((a,b)=>b.deletedAt-a.deletedAt);
+  $('#mainContent').innerHTML=`<div class="welcome"><div><div class="eyebrow">Safety net</div><h1 class="page-title">Trash</h1><p class="page-desc">Deleted items stay here for 7 days, then are removed automatically.</p></div></div><div class="trash-list">${entries.length?entries.map(x=>{const remain=Math.max(0,Math.ceil((x.deletedAt+7*864e5-now())/864e5));return `<div class="trash-item"><div class="activity-dot" style="background:#d49a4b"></div><div class="trash-copy"><strong>${escapeHTML(x.item?.title||x.item?.name||'Deleted item')}</strong><span>${escapeHTML(x.kind)} · deleted ${timeAgo(x.deletedAt)}</span><div class="restore-note">${remain} day${remain===1?'':'s'} left to restore</div></div><button class="btn small" data-restore="${x.id}">Restore</button><button class="icon-btn" data-purge="${x.id}" title="Delete permanently" aria-label="Delete permanently">×</button></div>`}).join(''):`<div class="no-results"><strong>Trash is empty</strong>When you delete something, you can restore it here for 7 days.</div>`}</div>`;
+}
+
+function renderSettings(){
+  const theme=state.theme||'pearl';
+  const sb=state.ui.starBehavior||'pin-highlight';
+  $('#mainContent').innerHTML=`<div class="welcome"><div><div class="eyebrow">Make Nook yours</div><h1 class="page-title">Settings</h1><p class="page-desc">A few controls to keep your workspace comfortable.</p></div></div>
+  <section class="panel-section"><h3>Star behaviour for bookmarks</h3><p>Choose what happens when you star a website or bookmark.</p>
+    <div class="behavior-grid">${starBehaviors.map(([id,name,desc])=>`<button class="behavior-option ${sb===id?'active':''}" data-star-behavior="${id}">${name}<small>${desc}</small></button>`).join('')}</div>
+  </section>
+  <section class="panel-section"><h3>Appearance</h3><p>Choose one of four light palettes or three dark palettes.</p>
+    <div class="theme-grid">${themes.map(([id,name,type,bg,accent])=>`<button class="theme-option ${theme===id?'active':''}" data-theme-choice="${id}"><div class="theme-preview" style="background:linear-gradient(110deg,${bg} 0 70%,${accent} 70% 100%)"></div>${name}<small>${type} theme</small></button>`).join('')}</div>
+  </section>
+  <section class="panel-section"><h3>Workspace</h3><p>Edit the current profile name and accent colour, or add another separate space.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="editProfileSettings">Edit current profile</button><button class="btn" id="addProfileSettings">＋ New profile</button><button class="btn danger" id="deleteProfileSettings" ${state.profiles.length<2?'disabled':''}>Delete current profile</button></div>
+  </section>
+  <section class="panel-section"><h3>Backup and move devices</h3><p>Export one portable ZIP backup containing your bookmarks and uploaded logos. Import it on another device to restore your library.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="exportBtn">↓ Export backup (.zip)</button><button class="btn" id="importBtn">↑ Import backup</button></div>
+    <div class="hint" style="margin-top:8px">Backups are not encrypted. Keep the ZIP somewhere private.</div>
+  </section>
+  <section class="panel-section"><h3>Demo library</h3><p>Load sample profiles, collections and fictional links to preview how a busy workspace feels. This does not replace your existing data.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="demoInstall">Install demo</button><button class="btn danger" id="demoDelete">Remove demo</button></div>
+  </section>
+  <section class="panel-section"><h3>Local data</h3><p>Nook saves in this browser on this device. Clearing browser site data may remove your library, so export a backup before resetting the browser.</p>
+    <div class="hint">Current saved profiles: ${state.profiles.length} · Trash items: ${state.trash.length} · Activity entries: ${state.history.length}</div>
+  </section>`;
+}
+
+function refresh(keepScroll=true){
+  const top=$('#contentScroll').scrollTop;
+  applySidebarSplit();
+  renderSidebar();
+  renderBoard();
+  $('#globalSearch').value=state.ui.search||'';
+  $('#contentScroll').scrollTop=keepScroll?top:(state.ui.contentTop||0);
+  save();
+}
+function setView(view){state.ui.view=view;state.ui.search='';$('#globalSearch').value='';refresh(false);closeMobile()}
+function closeMobile(){$('#sidebar').classList.remove('mobile-open');$('#mobileBackdrop').classList.remove('open');}
+
+/* Star behaviour quick modal */
+function openStarBehaviorModal(){
+  const sb=state.ui.starBehavior||'pin-highlight';
+  openModal(`<div class="modal-head"><div><div class="modal-title" id="modalTitle">Bookmark Star Behaviour</div><div class="modal-sub">Decide how starred websites behave inside your collections.</div></div><button class="icon-btn" data-close aria-label="Close">×</button></div>
+  <div class="behavior-grid" style="grid-template-columns:1fr">${starBehaviors.map(([id,name,desc])=>`<button class="behavior-option ${sb===id?'active':''}" data-star-behavior="${id}">${name}<small>${desc}</small></button>`).join('')}</div>
+  <div class="modal-actions"><button class="btn primary" data-close>Done</button></div>`);
+}
+
+/* Forms */
+function profileForm(profile){
+  const edit=!!profile;
+  openModal(`<div class="modal-head"><div><div class="modal-title" id="modalTitle">${edit?'Edit profile':'Create profile'}</div><div class="modal-sub">Keep a different part of your web life separate.</div></div><button class="icon-btn" data-close aria-label="Close">×</button></div>
+  <form id="profileForm"><div class="form-grid"><div class="field full"><label for="profileName">Profile name</label><input id="profileName" maxlength="40" required value="${escapeHTML(profile?.name||'')}" placeholder="e.g. Study, Personal, Work"></div><div class="field full"><label>Accent colour</label><div id="profileColors">${colorPicker(profile?.color||palette[0])}</div><input type="hidden" id="profileColor" value="${profile?.color||palette[0]}"></div></div>
+  <div class="modal-actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" type="submit">${edit?'Save changes':'Create profile'}</button></div></form>`);
+  $('#profileForm').onsubmit=e=>{
+    e.preventDefault();
+    const name=$('#profileName').value.trim();if(!name)return;
+    if(edit){profile.name=name;profile.color=$('#profileColor').value;record('Profile edited',name)}
+    else{
+      const p={id:uid(),name,color:$('#profileColor').value,starred:false,groups:[{id:uid(),name:'Quick access',description:'',color:$('#profileColor').value,enabled:true,starred:false,width:310,bookmarks:[]}]};
+      state.profiles.push(p);state.activeProfileId=p.id;state.activeGroupId=p.groups[0].id;record('Profile created',name);
+    }
+    state.ui.view='board';closeModal();refresh(false);
+  };
+}
+
+function groupForm(group,profileId){
+  const edit=!!group;
+  openModal(`<div class="modal-head"><div><div class="modal-title" id="modalTitle">${edit?'Edit collection':'New collection'}</div><div class="modal-sub">Give related websites a home.</div></div><button class="icon-btn" data-close aria-label="Close">×</button></div>
+  <form id="groupForm"><div class="form-grid"><div class="field full"><label for="groupName">Collection name</label><input id="groupName" maxlength="50" required value="${escapeHTML(group?.name||'')}" placeholder="e.g. Biology, Design tools, Reading"></div><div class="field full"><label for="groupDescription">Description <span class="hint">(optional)</span></label><textarea id="groupDescription" maxlength="180" placeholder="What belongs in this collection?">${escapeHTML(group?.description||'')}</textarea></div><div class="field full"><label>Collection colour</label><div>${colorPicker(group?.color||activeProfile()?.color||palette[0])}</div><input type="hidden" id="groupColor" value="${group?.color||activeProfile()?.color||palette[0]}"></div></div>
+  <div class="modal-actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" type="submit">${edit?'Save changes':'Create collection'}</button></div></form>`);
+  $('#groupForm').onsubmit=e=>{
+    e.preventDefault();
+    const name=$('#groupName').value.trim();if(!name)return;
+    const p=state.profiles.find(x=>x.id===profileId)||activeProfile();
+    if(edit){group.name=name;group.description=$('#groupDescription').value.trim();group.color=$('#groupColor').value;record('Collection edited',name)}
+    else{
+      const g={id:uid(),name,description:$('#groupDescription').value.trim(),color:$('#groupColor').value,enabled:true,starred:false,width:310,bookmarks:[]};
+      p.groups.push(g);state.activeProfileId=p.id;state.activeGroupId=g.id;record('Collection created',name);
+    }
+    if(state.ui.view!=='collection')state.ui.view='board';
+    closeModal();refresh(false);
+  };
+}
+
+function imageToData(file){
+  return new Promise((resolve,reject)=>{
+    if(!file)return resolve('');
+    if(!file.type.startsWith('image/'))return reject(new Error('Choose an image file.'));
+    const reader=new FileReader();
+    reader.onload=()=>{
+      const img=new Image();
+      img.onload=()=>{
+        const max=512,scale=Math.min(1,max/Math.max(img.width,img.height)),w=Math.max(1,Math.round(img.width*scale)),h=Math.max(1,Math.round(img.height*scale)),c=document.createElement('canvas');
+        c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);resolve(c.toDataURL('image/webp',.82));
+      };
+      img.onerror=()=>reject(new Error('Could not read image.'));img.src=reader.result;
+    };
+    reader.onerror=()=>reject(new Error('Could not read image.'));reader.readAsDataURL(file);
+  });
+}
+
+function bookmarkForm(bookmark,groupId,profileId){
+  const edit=!!bookmark;
+  const p=state.profiles.find(x=>x.id===profileId)||activeProfile();
+  const groups=p?.groups||[];
+  openModal(`<div class="modal-head"><div><div class="modal-title" id="modalTitle">${edit?'Edit bookmark':'Add a bookmark'}</div><div class="modal-sub">Save the place, why it matters, and an optional logo.</div></div><button class="icon-btn" data-close aria-label="Close">×</button></div>
+  <form id="bookmarkForm"><div class="form-grid">
+    <div class="field full"><label for="bookmarkTitle">Website or page name</label><input id="bookmarkTitle" maxlength="90" required value="${escapeHTML(bookmark?.title||'')}" placeholder="e.g. NEET Physics — Electrostatics"></div>
+    <div class="field full"><label for="bookmarkUrl">Website URL</label><input id="bookmarkUrl" type="url" required value="${escapeHTML(bookmark?.url||'')}" placeholder="https://example.com"></div>
+    <div class="field full"><label for="bookmarkDescription">Description / purpose</label><textarea id="bookmarkDescription" maxlength="300" placeholder="What do you use this page for?">${escapeHTML(bookmark?.description||'')}</textarea></div>
+    <div class="field"><label for="bookmarkGroup">Collection</label><select id="bookmarkGroup">${groups.map(g=>`<option value="${g.id}" ${groupId===g.id?'selected':''}>${escapeHTML(g.name)}</option>`).join('')}</select></div>
+    <div class="field"><label>Icon colour</label><div>${colorPicker(bookmark?.color||palette[0])}</div><input type="hidden" id="bookmarkColor" value="${bookmark?.color||palette[0]}"></div>
+    <div class="field full"><label for="bookmarkImage">Custom logo <span class="hint">(optional)</span></label><input type="file" id="bookmarkImage" accept="image/*"><span class="hint">Auto favicon is used when no custom logo is uploaded. Images are resized to max 512px.</span></div>
+  </div>
+  <div class="modal-actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" type="submit">${edit?'Save changes':'Save bookmark'}</button></div></form>`);
+  $('#bookmarkForm').onsubmit=async e=>{
+    e.preventDefault();
+    const title=$('#bookmarkTitle').value.trim(),url=normalizedUrl($('#bookmarkUrl').value),desc=$('#bookmarkDescription').value.trim(),toGroup=$('#bookmarkGroup').value;
+    if(!url){showToast('Enter a valid website URL.');return}
+    const oldGroup=edit?groups.find(g=>g.bookmarks.some(b=>b.id===bookmark.id)):null;
+    let image=bookmark?.image||'';
+    try{const f=$('#bookmarkImage').files[0];if(f)image=await imageToData(f)}catch(err){showToast(err.message);return}
+    if(edit){
+      if(oldGroup&&oldGroup.id!==toGroup){
+        oldGroup.bookmarks=oldGroup.bookmarks.filter(b=>b.id!==bookmark.id);
+        const dest=groups.find(g=>g.id===toGroup)||groups[0];
+        dest.bookmarks.push(bookmark);
+      }
+      bookmark.title=title;bookmark.url=url;bookmark.description=desc;bookmark.image=image;bookmark.color=$('#bookmarkColor').value;
+      record('Bookmark edited',title);
+    }else{
+      const b={id:uid(),title,url,description:desc,image,color:$('#bookmarkColor').value,starred:false,createdAt:now(),visits:0};
+      const dest=groups.find(g=>g.id===toGroup)||groups[0];
+      dest.bookmarks.unshift(b);
+      record('Bookmark added',title);
+    }
+    closeModal();refresh();
+  };
+}
+
+/* Move / Copy Bookmark across Profiles & Collections */
+function transferBookmarkModal(mode,bookmarkId,srcGroupId,srcProfileId){
+  const srcProfile=state.profiles.find(p=>p.id===srcProfileId);
+  const srcGroup=srcProfile?.groups.find(g=>g.id===srcGroupId);
+  const bookmark=srcGroup?.bookmarks.find(b=>b.id===bookmarkId);
+  if(!bookmark)return;
+  const isMove=mode==='move';
+  const eligibleProfiles=state.profiles.filter(p=>p.groups.length>0);
+  if(!eligibleProfiles.length){showToast('Create a collection first.');return;}
+
+  const buildGroupOptions=pid=>{
+    const prof=state.profiles.find(p=>p.id===pid)||eligibleProfiles[0];
+    return prof.groups.map(g=>`<option value="${g.id}" ${g.id===srcGroupId?'selected':''}>${escapeHTML(g.name)}</option>`).join('');
+  };
+
+  openModal(`<div class="modal-head"><div><div class="modal-title" id="modalTitle">${isMove?'Move bookmark':'Copy bookmark'}</div><div class="modal-sub">Choose the destination profile and collection for “${escapeHTML(bookmark.title)}”.</div></div><button class="icon-btn" data-close aria-label="Close">×</button></div>
+  <form id="transferForm"><div class="form-grid">
+    <div class="field full"><label for="destProfile">Destination Profile</label><select id="destProfile">${eligibleProfiles.map(p=>`<option value="${p.id}" ${p.id===srcProfileId?'selected':''}>${escapeHTML(p.name)}</option>`).join('')}</select></div>
+    <div class="field full"><label for="destGroup">Destination Collection</label><select id="destGroup">${buildGroupOptions(srcProfileId)}</select></div>
+  </div>
+  <div class="modal-actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" type="submit">${isMove?'Move bookmark':'Copy bookmark'}</button></div></form>`);
+
+  $('#destProfile').onchange=e=>{$('#destGroup').innerHTML=buildGroupOptions(e.target.value);};
+  $('#transferForm').onsubmit=e=>{
+    e.preventDefault();
+    const dp=state.profiles.find(p=>p.id===$('#destProfile').value);
+    const dg=dp?.groups.find(g=>g.id===$('#destGroup').value);
+    if(!dp||!dg)return;
+    if(isMove){
+      if(dg.id===srcGroup.id){closeModal();showToast('Already in this collection.');return;}
+      srcGroup.bookmarks=srcGroup.bookmarks.filter(b=>b.id!==bookmark.id);
+      dg.bookmarks.unshift(bookmark);
+      record('Bookmark moved',`“${bookmark.title}” → ${dp.name} / ${dg.name}`);
+      showToast(`Moved to ${dp.name} / ${dg.name}`);
+    }else{
+      const copy={...JSON.parse(JSON.stringify(bookmark)),id:uid(),createdAt:now(),visits:0};
+      dg.bookmarks.unshift(copy);
+      record('Bookmark copied',`“${bookmark.title}” → ${dp.name} / ${dg.name}`);
+      showToast(`Copied to ${dp.name} / ${dg.name}`);
+    }
+    closeModal();refresh();
+  };
+}
+
+/* Reordering helpers */
+function moveProfile(id,dir){
+  const list=orderedProfiles();
+  const idx=list.findIndex(p=>p.id===id);
+  const targetIdx=idx+dir;
+  if(idx<0||targetIdx<0||targetIdx>=list.length)return;
+  if(list[idx].starred!==list[targetIdx].starred){showToast('Starred profiles stay grouped at the top.');return;}
+  [list[idx],list[targetIdx]]=[list[targetIdx],list[idx]];
+  state.profiles=list;
+  record('Profile reordered',list[targetIdx].name);
+  refresh();
+}
+function moveGroup(id,dir){
+  const p=activeProfile();if(!p)return;
+  const list=orderedGroups(p);
+  const idx=list.findIndex(g=>g.id===id);
+  const targetIdx=idx+dir;
+  if(idx<0||targetIdx<0||targetIdx>=list.length)return;
+  if(list[idx].starred!==list[targetIdx].starred){showToast('Starred collections stay grouped at the top.');return;}
+  [list[idx],list[targetIdx]]=[list[targetIdx],list[idx]];
+  p.groups=list;
+  record('Collection reordered',list[targetIdx].name);
+  refresh();
+}
+function moveBookmark(bId,gId,pId,dir){
+  const p=state.profiles.find(x=>x.id===pId);
+  const g=p?.groups.find(x=>x.id===gId);
+  if(!g)return;
+  if(g.sort!=='manual'){
+    g.bookmarks=orderedBookmarks(g);
+    g.sort='manual';
+  }
+  const list=orderedBookmarks(g);
+  const idx=list.findIndex(b=>b.id===bId);
+  const targetIdx=idx+dir;
+  if(idx<0||targetIdx<0||targetIdx>=list.length)return;
+  const pinStarred=state.ui.starBehavior==='pin'||state.ui.starBehavior==='pin-highlight';
+  if(pinStarred&&list[idx].starred!==list[targetIdx].starred){showToast('Starred bookmarks stay pinned at the top.');return;}
+  [list[idx],list[targetIdx]]=[list[targetIdx],list[idx]];
+  g.bookmarks=list;
+  record('Bookmark reordered',list[targetIdx].title);
+  refresh();
+}
+
+/* Delete & Trash */
+function confirmDelete(title,description,onConfirm){
+  openModal(`<div class="modal-head"><div><div class="modal-title" id="modalTitle">${escapeHTML(title)}</div><div class="modal-sub">${escapeHTML(description)}</div></div><button class="icon-btn" data-close aria-label="Close">×</button></div>
+  <div class="panel-section"><strong style="font-size:12px">This action can be undone for 7 days.</strong><p style="margin:5px 0 0">The item will move to Trash. You can restore it before it expires.</p></div>
+  <div class="modal-actions"><button class="btn" data-close>Keep it</button><button class="btn danger" id="confirmDeleteBtn">Move to Trash</button></div>`);
+  $('#confirmDeleteBtn').onclick=()=>{closeModal();onConfirm()};
+}
+function softDelete(kind,item,parentId,profileId){
+  state.trash.push({id:uid(),kind,item:JSON.parse(JSON.stringify(item)),parentId,profileId,deletedAt:now()});
+  record(`${kind} moved to Trash`,item.title||item.name||kind);
+}
+function deleteBookmark(id){
+  for(const p of state.profiles)for(const g of p.groups){
+    const ix=g.bookmarks.findIndex(b=>b.id===id);
+    if(ix>=0){
+      const b=g.bookmarks[ix];
+      confirmDelete('Delete bookmark?',`“${b.title}” will be moved to Trash.`,()=>{g.bookmarks.splice(ix,1);softDelete('bookmark',b,g.id,p.id);refresh()});
+      return;
+    }
+  }
+}
+function deleteGroup(id){
+  const p=activeProfile(),g=p?.groups.find(x=>x.id===id);if(!g)return;
+  confirmDelete('Delete collection?',`“${g.name}” and its ${g.bookmarks.length} bookmark(s) will move to Trash together.`,()=>{
+    p.groups=p.groups.filter(x=>x.id!==id);
+    if(state.activeGroupId===id){state.activeGroupId=p.groups[0]?.id||'';if(state.ui.view==='collection')state.ui.view='board';}
+    softDelete('collection',g,p.id,p.id);refresh(false);
+  });
+}
+function deleteProfile(id){
+  const p=state.profiles.find(x=>x.id===id);if(!p)return;
+  if(state.profiles.length<2){showToast('Keep at least one profile.');return}
+  confirmDelete('Delete profile?',`“${p.name}” and all its collections will move to Trash together.`,()=>{
+    state.profiles=state.profiles.filter(x=>x.id!==id);
+    state.activeProfileId=state.profiles[0].id;state.activeGroupId=state.profiles[0].groups[0]?.id||'';
+    softDelete('profile',p,'',p.id);state.ui.view='board';refresh(false);
+  });
+}
+function restoreTrash(id){
+  const i=state.trash.findIndex(x=>x.id===id);if(i<0)return;
+  const entry=state.trash[i];
+  if(now()-entry.deletedAt>7*864e5){state.trash.splice(i,1);save();refresh();showToast('This item has expired.');return}
+  let restored=false;
+  if(entry.kind==='profile'){
+    if(!state.profiles.some(p=>p.id===entry.item.id)){state.profiles.push(entry.item);state.activeProfileId=entry.item.id;state.activeGroupId=entry.item.groups[0]?.id||'';restored=true}
+  }else if(entry.kind==='collection'){
+    const p=state.profiles.find(p=>p.id===entry.profileId)||activeProfile();
+    if(p&&!p.groups.some(g=>g.id===entry.item.id)){p.groups.push(entry.item);state.activeProfileId=p.id;state.activeGroupId=entry.item.id;restored=true}
+  }else if(entry.kind==='bookmark'){
+    let p=state.profiles.find(p=>p.id===entry.profileId)||activeProfile();
+    let g=p?.groups.find(g=>g.id===entry.parentId)||p?.groups[0];
+    if(g&&!g.bookmarks.some(b=>b.id===entry.item.id)){g.bookmarks.push(entry.item);state.activeProfileId=p.id;state.activeGroupId=g.id;restored=true}
+  }
+  if(restored){state.trash.splice(i,1);record('Item restored',entry.item.title||entry.item.name||entry.kind);state.ui.view='board';refresh(false);showToast('Restored successfully.')}
+  else showToast('Could not restore: an item with the same ID already exists.');
+}
+function permanentDelete(id){
+  const item=state.trash.find(x=>x.id===id);if(!item)return;
+  confirmDelete('Delete forever?',`“${item.item?.title||item.item?.name||'This item'}” will be permanently removed. This cannot be undone.`,()=>{state.trash=state.trash.filter(x=>x.id!==id);record('Permanently deleted',item.item?.title||item.item?.name||item.kind);refresh()});
+}
+
+/* Demo library */
+function installDemo(){
+  const examples=[
+    {name:'Study desk',color:'#16866b',groups:[
+      {name:'Biology',color:'#16866b',description:'Study references and practice',items:[['NCBI Bookshelf','https://demo123.example/library','Reference books and scientific reading'],['Khan Academy Biology','https://demo124.example/biology','Visual explanations and practice'],['BioRender','https://demo125.example/diagrams','Create scientific diagrams']]},
+      {name:'Physics tools',color:'#3987c6',description:'Calculators and learning tools',items:[['PhET Simulations','https://demo126.example/physics','Interactive science simulations'],['Desmos','https://demo127.example/calculator','Graphing calculator']]},
+      {name:'Reading list',color:'#7862c8',description:'A place for longer reads',items:[['Project Gutenberg','https://demo128.example/reading','Public-domain books']]}
+    ]},
+    {name:'Creative corner',color:'#b16dba',groups:[
+      {name:'Design',color:'#b16dba',description:'Design and visual inspiration',items:[['Unsplash','https://demo129.example/inspiration','Free image inspiration'],['Google Fonts','https://demo130.example/fonts','Typography library']]},
+      {name:'Productivity',color:'#d18b4a',description:'Organise ideas and tasks',items:[['Notion','https://demo131.example/workspace','Notes and workspace'],['Excalidraw','https://demo132.example/whiteboard','Quick diagrams']]}
+    ]}
+  ];
+  let added=0;
+  for(const ex of examples){
+    if(state.profiles.some(p=>p.name===ex.name))continue;
+    const p={id:uid(),name:ex.name,color:ex.color,starred:false,groups:ex.groups.map(g=>({id:uid(),name:g.name,description:g.description,color:g.color,enabled:true,starred:false,width:310,bookmarks:g.items.map(a=>({id:uid(),title:a[0],url:a[1],description:a[2],image:'',starred:false,createdAt:now(),visits:0}))}))};
+    state.profiles.push(p);added++;
+  }
+  if(added){state.activeProfileId=state.profiles.find(p=>p.name==='Study desk').id;state.activeGroupId=activeProfile().groups[0].id;state.ui.view='board';record('Demo installed',`${added} sample profile(s) added`);refresh(false);showToast('Demo library added.')}
+  else showToast('Demo library is already installed.');
+}
+function removeDemo(){
+  const names=['Study desk','Creative corner'],targets=state.profiles.filter(p=>names.includes(p.name));
+  if(!targets.length){showToast('No demo profiles found.');return}
+  confirmDelete('Remove demo library?',`${targets.length} demo profile(s) and their sample bookmarks will move to Trash.`,()=>{
+    targets.forEach(p=>{state.profiles=state.profiles.filter(x=>x.id!==p.id);softDelete('profile',p,'',p.id)});
+    if(!state.profiles.length){const fresh=blankState();state.profiles=fresh.profiles;state.activeProfileId=fresh.activeProfileId;state.activeGroupId=fresh.activeGroupId}
+    if(!state.profiles.some(p=>p.id===state.activeProfileId)){state.activeProfileId=state.profiles[0].id;state.activeGroupId=state.profiles[0].groups[0]?.id||''}
+    refresh(false);showToast('Demo moved to Trash.');
+  });
+}
+
+/* ZIP Export / Import */
+const crcTable=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?(0xedb88320^(c>>>1)):(c>>>1);t[n]=c>>>0}return t})();
+function crc32(data){let c=0xffffffff;for(const b of data)c=crcTable[(c^b)&255]^(c>>>8);return(c^0xffffffff)>>>0}
+function u16(v){return[v&255,(v>>>8)&255]}
+function u32(v){return[v&255,(v>>>8)&255,(v>>>16)&255,(v>>>24)&255]}
+function concat(parts){const size=parts.reduce((n,p)=>n+p.length,0),out=new Uint8Array(size);let at=0;for(const p of parts){out.set(p,at);at+=p.length}return out}
+function makeZip(filename,bytes){const name=new TextEncoder().encode(filename),crc=crc32(bytes),local=concat([new Uint8Array(u32(0x04034b50)),new Uint8Array(u16(20)),new Uint8Array(u16(0)),new Uint8Array(u16(0)),new Uint8Array(u16(0)),new Uint8Array(u16(0)),new Uint8Array(u32(crc)),new Uint8Array(u32(bytes.length)),new Uint8Array(u32(bytes.length)),new Uint8Array(u16(name.length)),new Uint8Array(u16(0)),name,bytes]);const central=concat([new Uint8Array(u32(0x02014b50)),new Uint8Array(u16(20)),new Uint8Array(u16(20)),new Uint8Array(u16(0)),new Uint8Array(u16(0)),new Uint8Array(u16(0)),new Uint8Array(u16(0)),new Uint8Array(u32(crc)),new Uint8Array(u32(bytes.length)),new Uint8Array(u32(bytes.length)),new Uint8Array(u16(name.length)),new Uint8Array(u16(0)),new Uint8Array(u16(0)),new Uint8Array(u16(0)),new Uint8Array(u16(0)),new Uint8Array(u32(0)),new Uint8Array(u32(0)),name]);const end=concat([new Uint8Array(u32(0x06054b50)),new Uint8Array(u16(0)),new Uint8Array(u16(0)),new Uint8Array(u16(1)),new Uint8Array(u16(1)),new Uint8Array(u32(central.length)),new Uint8Array(u32(local.length)),new Uint8Array(u16(0))]);return new Blob([local,central,end],{type:'application/zip'})}
+function readZip(buffer){const v=new DataView(buffer),bytes=new Uint8Array(buffer);let eocd=-1;for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65558);i--)if(v.getUint32(i,true)===0x06054b50){eocd=i;break}if(eocd<0)throw Error('This ZIP archive is not recognised.');const count=v.getUint16(eocd+10,true),offset=v.getUint32(eocd+16,true);let pos=offset,manifest=null;for(let n=0;n<count;n++){if(v.getUint32(pos,true)!==0x02014b50)throw Error('Invalid ZIP entry.');const method=v.getUint16(pos+10,true),size=v.getUint32(pos+20,true),nameLen=v.getUint16(pos+28,true),extra=v.getUint16(pos+30,true),comment=v.getUint16(pos+32,true),localOffset=v.getUint32(pos+42,true),name=new TextDecoder().decode(bytes.slice(pos+46,pos+46+nameLen));if(name==='nook-backup.json'){const lp=localOffset+26,ln=v.getUint16(lp,true),le=v.getUint16(lp+2,true),start=localOffset+30+ln+le,compressed=bytes.slice(start,start+size);if(method===0)manifest=new TextDecoder().decode(compressed);else if(method===8&&'DecompressionStream'in window){manifest={compressed,method}}else throw Error('Unsupported ZIP compression. Please use a Nook backup ZIP.');}pos+=46+nameLen+extra+comment}return manifest}
+async function importBackup(file){
+  try{
+    const buf=await file.arrayBuffer();let textData;
+    if(file.name.toLowerCase().endsWith('.json')||file.type==='application/json'){textData=new TextDecoder().decode(buf)}
+    else{
+      const m=readZip(buf);
+      if(typeof m==='string')textData=m;
+      else if(m?.method===8){const ds=new DecompressionStream('deflate-raw');const stream=new Blob([m.compressed]).stream().pipeThrough(ds);textData=await new Response(stream).text()}
+      else throw Error('No Nook backup manifest found.');
+    }
+    const incoming=migrateState(JSON.parse(textData));
+    openModal(`<div class="modal-head"><div><div class="modal-title" id="modalTitle">Import backup?</div><div class="modal-sub">Found ${incoming.profiles.length} profile(s). New profiles will be added to your current library.</div></div><button class="icon-btn" data-close aria-label="Close">×</button></div>
+    <div class="modal-actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="confirmImportBtn">Import profiles</button></div>`);
+    $('#confirmImportBtn').onclick=()=>{
+      const existing=new Set(state.profiles.map(p=>p.id));
+      incoming.profiles.forEach(p=>{if(!existing.has(p.id))state.profiles.push(p)});
+      record('Backup imported',`${incoming.profiles.length} profile(s) read from file`);
+      state.activeProfileId=state.profiles[state.profiles.length-1].id;
+      state.activeGroupId=activeProfile()?.groups[0]?.id||'';
+      state.ui.view='board';closeModal();refresh(false);showToast('Backup imported.');
+    };
+  }catch(e){showToast(e.message||'Could not import this file.')}
+}
+function exportBackup(){
+  const copy={...state,history:state.history.slice(-50),exportedAt:now(),format:'nook-backup-v2'};
+  const data=new TextEncoder().encode(JSON.stringify(copy));
+  const blob=makeZip('nook-backup.json',data);
+  const a=document.createElement('a'),url=URL.createObjectURL(blob);
+  a.href=url;a.download='nook-backup-'+new Date().toISOString().slice(0,10)+'.zip';
+  a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  record('Backup exported','ZIP library backup created');showToast('Backup exported.');
+}
+
+/* Contextual Popup Menu (Long-Press & Right-Click) */
+const ctxMenu=$('#ctxMenu');
+function closeCtxMenu(){ctxMenu.classList.remove('open');ctxMenu.setAttribute('aria-hidden','true');ctxMenu.innerHTML='';}
+
+function openCtxMenu(type,id,x,y,extra={}){
+  let title='',items=[];
+  if(type==='profile'){
+    const p=state.profiles.find(k=>k.id===id);if(!p)return;
+    title=p.name;
+    items=[
+      {ico:p.starred?'☆':'★',label:p.starred?'Unstar profile':'Star profile',fn:()=>{p.starred=!p.starred;record(p.starred?'Profile starred':'Profile unstarred',p.name);refresh()}},
+      {sep:true},
+      {ico:'↑',label:'Move up',fn:()=>moveProfile(p.id,-1)},
+      {ico:'↓',label:'Move down',fn:()=>moveProfile(p.id,1)},
+      {sep:true},
+      {ico:'✎',label:'Edit profile',fn:()=>profileForm(p)},
+      {ico:'×',label:'Delete profile',danger:true,disabled:state.profiles.length<2,fn:()=>deleteProfile(p.id)}
+    ];
+  }else if(type==='group'){
+    const p=activeProfile(),g=p?.groups.find(k=>k.id===id);if(!g)return;
+    title=g.name;
+    items=[
+      {ico:'⤢',label:'Expand full view',fn:()=>{state.activeGroupId=g.id;state.ui.view='collection';refresh(false);closeMobile()}},
+      {ico:g.enabled!==false?'◉':'○',label:g.enabled!==false?'Hide on board (Off)':'Show on board (On)',fn:()=>{g.enabled=g.enabled===false;refresh()}},
+      {ico:g.starred?'☆':'★',label:g.starred?'Unstar collection':'Star collection',fn:()=>{g.starred=!g.starred;record(g.starred?'Collection starred':'Collection unstarred',g.name);refresh()}},
+      {sep:true},
+      {ico:'←',label:'Move forward',fn:()=>moveGroup(g.id,-1)},
+      {ico:'→',label:'Move backward',fn:()=>moveGroup(g.id,1)},
+      {sep:true},
+      {ico:'✎',label:'Edit collection',fn:()=>groupForm(g,p.id)},
+      {ico:'×',label:'Delete collection',danger:true,fn:()=>deleteGroup(g.id)}
+    ];
+  }else if(type==='bookmark'){
+    const p=state.profiles.find(k=>k.id===extra.profileId)||activeProfile();
+    const g=p?.groups.find(k=>k.id===extra.groupId);
+    const b=g?.bookmarks.find(k=>k.id===id);if(!b)return;
+    title=b.title;
+    items=[
+      {ico:'↗',label:'Open in new tab',fn:()=>{b.visits=(b.visits||0)+1;b.lastVisitedAt=now();save();window.open(b.url,'_blank','noopener,noreferrer')}},
+      {ico:b.starred?'☆':'★',label:b.starred?'Unstar bookmark':'Star bookmark',fn:()=>{b.starred=!b.starred;record(b.starred?'Bookmark starred':'Bookmark unstarred',b.title);refresh()}},
+      {sep:true},
+      {ico:'↑',label:'Move up',fn:()=>moveBookmark(b.id,g.id,p.id,-1)},
+      {ico:'↓',label:'Move down',fn:()=>moveBookmark(b.id,g.id,p.id,1)},
+      {ico:'⇄',label:'Move to collection / profile…',fn:()=>transferBookmarkModal('move',b.id,g.id,p.id)},
+      {ico:'⧉',label:'Copy to collection / profile…',fn:()=>transferBookmarkModal('copy',b.id,g.id,p.id)},
+      {sep:true},
+      {ico:'✎',label:'Edit bookmark',fn:()=>bookmarkForm(b,g.id,p.id)},
+      {ico:'×',label:'Delete bookmark',danger:true,fn:()=>deleteBookmark(b.id)}
+    ];
+  }
+  ctxMenu.innerHTML=`<div class="ctx-head">${escapeHTML(title)}</div>`+items.map((it,i)=>it.sep?`<div class="ctx-sep"></div>`:`<button class="ctx-item ${it.danger?'danger':''}" data-ctx-idx="${i}" ${it.disabled?'disabled':''}><span class="ctx-ico">${it.ico}</span><span>${escapeHTML(it.label)}</span></button>`).join('');
+  ctxMenu._items=items;
+  ctxMenu.classList.add('open');
+  ctxMenu.setAttribute('aria-hidden','false');
+  const rect=ctxMenu.getBoundingClientRect();
+  const left=Math.min(window.innerWidth-rect.width-10,Math.max(10,x));
+  const top=Math.min(window.innerHeight-rect.height-10,Math.max(10,y));
+  ctxMenu.style.left=left+'px';
+  ctxMenu.style.top=top+'px';
+}
+
+ctxMenu.addEventListener('click',e=>{
+  const btn=e.target.closest('[data-ctx-idx]');if(!btn)return;
+  const item=ctxMenu._items?.[Number(btn.dataset.ctxIdx)];
+  closeCtxMenu();
+  if(item&&!item.disabled)item.fn();
+});
+
+/* Long-press (~450ms) + Right-click detector */
+let lpTimer=null,lpPulseTimer=null,lpEl=null,lpStartX=0,lpStartY=0;
+function clearLongPress(){
+  clearTimeout(lpTimer);clearTimeout(lpPulseTimer);
+  if(lpEl){lpEl.classList.remove('pressing');lpEl=null;}
+}
+document.addEventListener('pointerdown',e=>{
+  if(e.button!==0&&e.pointerType==='mouse')return;
+  if(e.target.closest('.mini-switch,.panel-resizer-r,.panel-resizer-br,.side-splitter'))return;
+  const target=e.target.closest('[data-ctx-type]');
+  if(!target)return;
+  clearLongPress();
+  lpEl=target;lpStartX=e.clientX;lpStartY=e.clientY;
+  lpPulseTimer=setTimeout(()=>{if(lpEl)lpEl.classList.add('pressing')},130);
+  lpTimer=setTimeout(()=>{
+    const el=lpEl;clearLongPress();
+    if(!el)return;
+    suppressClickUntil=Date.now()+450;
+    openCtxMenu(el.dataset.ctxType,el.dataset.ctxId,lpStartX,lpStartY,{groupId:el.dataset.ctxGroup,profileId:el.dataset.ctxProfile});
+  },450);
+});
+document.addEventListener('pointermove',e=>{
+  if(!lpEl)return;
+  if(Math.hypot(e.clientX-lpStartX,e.clientY-lpStartY)>8)clearLongPress();
+});
+document.addEventListener('pointerup',clearLongPress);
+document.addEventListener('pointercancel',clearLongPress);
+document.addEventListener('contextmenu',e=>{
+  const target=e.target.closest('[data-ctx-type]');
+  if(!target)return;
+  e.preventDefault();clearLongPress();
+  openCtxMenu(target.dataset.ctxType,target.dataset.ctxId,e.clientX,e.clientY,{groupId:target.dataset.ctxGroup,profileId:target.dataset.ctxProfile});
+});
+
+/* Sidebar Splitter Drag & Keyboard */
+const splitter=$('#sideSplitter'),sideSplit=$('#sideSplit');
+let draggingSplit=false;
+splitter.addEventListener('pointerdown',e=>{
+  draggingSplit=true;splitter.classList.add('dragging');splitter.setPointerCapture(e.pointerId);
+});
+splitter.addEventListener('pointermove',e=>{
+  if(!draggingSplit)return;
+  const rect=sideSplit.getBoundingClientRect();
+  const pct=((e.clientY-rect.top)/rect.height)*100;
+  state.ui.sidebarSplit=Math.min(80,Math.max(15,Math.round(pct)));
+  applySidebarSplit();
+});
+const endSplit=()=>{if(!draggingSplit)return;draggingSplit=false;splitter.classList.remove('dragging');save();};
+splitter.addEventListener('pointerup',endSplit);
+splitter.addEventListener('pointercancel',endSplit);
+splitter.addEventListener('keydown',e=>{
+  if(e.key==='ArrowUp'){e.preventDefault();state.ui.sidebarSplit=Math.max(15,(state.ui.sidebarSplit||34)-3);applySidebarSplit();save();}
+  if(e.key==='ArrowDown'){e.preventDefault();state.ui.sidebarSplit=Math.min(80,(state.ui.sidebarSplit||34)+3);applySidebarSplit();save();}
+});
+
+/* Collection Panel Right-Edge & Corner Resize */
+let panelResize=null;
+document.addEventListener('pointerdown',e=>{
+  const rHandle=e.target.closest('[data-resize-r]');
+  const brHandle=e.target.closest('[data-resize-br]');
+  if(!rHandle&&!brHandle)return;
+  e.preventDefault();
+  const gId=(rHandle||brHandle).dataset.resizeR||(rHandle||brHandle).dataset.resizeBr;
+  const panel=document.querySelector(`[data-group-panel="${gId}"]`);
+  if(!panel)return;
+  const rect=panel.getBoundingClientRect();
+  panel.classList.add('resizing');
+  panelResize={gId,panel,mode:rHandle?'r':'br',startX:e.clientX,startY:e.clientY,startW:rect.width,startH:rect.height};
+});
+document.addEventListener('pointermove',e=>{
+  if(!panelResize)return;
+  const {panel,mode,startX,startY,startW,startH}=panelResize;
+  const newW=Math.min(620,Math.max(150,Math.round(startW+(e.clientX-startX))));
+  panel.style.width=newW+'px';
+  panel.classList.toggle('compact',newW<230);
+  if(mode==='br'){
+    const newH=Math.max(210,Math.round(startH+(e.clientY-startY)));
+    panel.style.height=newH+'px';
+  }
+});
+document.addEventListener('pointerup',()=>{
+  if(!panelResize)return;
+  const {gId,panel,mode}=panelResize;
+  panel.classList.remove('resizing');
+  const g=activeProfile()?.groups.find(x=>x.id===gId);
+  if(g){
+    const r=panel.getBoundingClientRect();
+    g.width=Math.round(r.width);
+    if(mode==='br')g.height=Math.round(r.height);
+    save();
+  }
+  panelResize=null;
+});
+
+/* Global Click Delegation */
+document.addEventListener('click',e=>{
+  if(Date.now()<suppressClickUntil){e.preventDefault();e.stopPropagation();return;}
+  if(!e.target.closest('#ctxMenu'))closeCtxMenu();
+
+  const toggleBtn=e.target.closest('[data-toggle-group]');
+  if(toggleBtn){
+    e.stopPropagation();
+    const g=activeProfile()?.groups.find(x=>x.id===toggleBtn.dataset.toggleGroup);
+    if(g){g.enabled=g.enabled===false;refresh();}
+    return;
+  }
+
+  const openGroupHead=e.target.closest('[data-open-group]');
+  if(openGroupHead){
+    state.activeGroupId=openGroupHead.dataset.openGroup;
+    state.ui.view='collection';
+    refresh(false);
+    return;
+  }
+
+  const t=e.target.closest('button');
+  if(!t)return;
+  if(t.id==='backToBoardBtn'){state.ui.view='board';refresh(false);return}
+  if(t.id==='toggleStarredFilter'){state.ui.starredOnly=!state.ui.starredOnly;refresh();return}
+  if(t.id==='showAllGroupsBtn'){activeProfile()?.groups.forEach(g=>g.enabled=true);refresh();return}
+  if(t.id==='addProfileSettings'){profileForm();return}
+  if(t.id==='editProfileSettings'){profileForm(activeProfile());return}
+  if(t.id==='deleteProfileSettings'){const p=activeProfile();if(p)deleteProfile(p.id);return}
+  if(t.id==='demoInstall'){installDemo();return}
+  if(t.id==='demoDelete'){removeDemo();return}
+  if(t.id==='exportBtn'){exportBackup();return}
+  if(t.id==='importBtn'){$('#importFile').click();return}
+  if(t.hasAttribute('data-close')){closeModal();return}
+  if(t.dataset.color){
+    const box=t.closest('.field');const input=box?.querySelector('input[type=hidden]');
+    if(input)input.value=t.dataset.color;
+    t.parentElement.querySelectorAll('.swatch').forEach(x=>x.classList.toggle('active',x===t));
+    return;
+  }
+  if(t.dataset.starBehavior){
+    state.ui.starBehavior=t.dataset.starBehavior;
+    save();
+    $$('[data-star-behavior]').forEach(el=>el.classList.toggle('active',el.dataset.starBehavior===state.ui.starBehavior));
+    renderBoard();
+    showToast('Star behaviour updated.');
+    return;
+  }
+  if(t.dataset.profile){
+    const p=state.profiles.find(x=>x.id===t.dataset.profile);
+    if(p){state.activeProfileId=p.id;state.activeGroupId=p.groups[0]?.id||'';state.ui.view='board';refresh(false);closeMobile()}
+    return;
+  }
+  if(t.dataset.group){
+    state.activeGroupId=t.dataset.group;state.ui.view='collection';state.ui.search='';$('#globalSearch').value='';refresh(false);closeMobile();
+    return;
+  }
+  if(t.dataset.addToGroup){bookmarkForm(null,t.dataset.addToGroup,activeProfile()?.id);return}
+  if(t.dataset.restore){restoreTrash(t.dataset.restore);return}
+  if(t.dataset.purge){permanentDelete(t.dataset.purge);return}
+  if(t.dataset.themeChoice){setTheme(t.dataset.themeChoice);refresh();return}
+});
+
+$('#addProfileBtn').onclick=()=>profileForm();
+$('#addGroupSide').onclick=()=>groupForm(null,activeProfile()?.id);
+$('#newGroupBtn').onclick=()=>groupForm(null,activeProfile()?.id);
+$('#starBehaviorQuickBtn').onclick=()=>openStarBehaviorModal();
+$('#newBookmarkBtn').onclick=()=>{
+  if(!activeProfile()?.groups.length){groupForm(null,activeProfile()?.id);return}
+  bookmarkForm(null,state.activeGroupId||activeProfile().groups[0].id,activeProfile()?.id);
+};
+$('#allBookmarksBtn').onclick=()=>setView('all');
+$('#activityBtn').onclick=()=>setView('activity');
+$('#trashBtn').onclick=()=>setView('trash');
+$('#settingsBtn').onclick=()=>setView('settings');
+$('#globalSearch').addEventListener('input',e=>{
+  state.ui.search=e.target.value;
+  if(state.ui.view!=='board'&&state.ui.view!=='all'&&state.ui.view!=='collection')state.ui.view='board';
+  refresh();
+});
+$('#contentScroll').addEventListener('scroll',()=>{closeCtxMenu();state.ui.contentTop=$('#contentScroll').scrollTop;save()},{passive:true});
+$('#profileList').addEventListener('scroll',()=>{state.ui.profileScroll=$('#profileList').scrollTop;save()},{passive:true});
+$('#groupList').addEventListener('scroll',()=>{state.ui.groupScroll=$('#groupList').scrollTop;save()},{passive:true});
+$('#mainContent').addEventListener('change',e=>{
+  const sel=e.target.closest('[data-sort-group]');
+  if(sel){const g=activeProfile()?.groups.find(x=>x.id===sel.dataset.sortGroup);if(g){g.sort=sel.value;refresh();}}
+});
+$('#mainContent').addEventListener('click',e=>{
+  if(e.target.closest('#addGroupCard'))groupForm(null,activeProfile()?.id);
+  if(e.target.closest('#emptyCreateProfile'))profileForm();
+  if(e.target.closest('#clearHistoryBtn')){
+    openModal(`<div class="modal-head"><div><div class="modal-title" id="modalTitle">Clear activity history?</div><div class="modal-sub">This removes the recent activity record. Your profiles and bookmarks will not be changed.</div></div><button class="icon-btn" data-close>×</button></div><div class="modal-actions"><button class="btn" data-close>Cancel</button><button class="btn danger" id="confirmClearHistory">Clear history</button></div>`);
+    $('#confirmClearHistory').onclick=()=>{state.history=[];save();closeModal();refresh();showToast('Activity history cleared.')};
+  }
+});
+$('#importFile').onchange=e=>{const f=e.target.files[0];if(f)importBackup(f);e.target.value=''};
+$('#mobileMenu').onclick=()=>{$('#sidebar').classList.toggle('mobile-open');$('#mobileBackdrop').classList.toggle('open');};
+$('#mobileBackdrop').onclick=closeMobile;
+$('#overlay').addEventListener('click',e=>{if(e.target===$('#overlay'))closeModal()});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){closeCtxMenu();closeModal();closeMobile()}
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#globalSearch').focus()}
+});
+
+/* Track bookmark visits on short click */
+document.addEventListener('click',e=>{
+  if(Date.now()<suppressClickUntil){e.preventDefault();return;}
+  const a=e.target.closest('.bookmark-go');if(!a)return;
+  const article=a.closest('.bookmark');
+  const id=article?.dataset.bookmarkId;
+  for(const p of state.profiles)for(const g of p.groups){
+    const b=g.bookmarks.find(x=>x.id===id);
+    if(b){b.visits=(b.visits||0)+1;b.lastVisitedAt=now();save();break}
+  }
+});
+
+/* Init */
+purgeTrash();
+setTheme(state.theme);
+applySidebarSplit();
+renderSidebar();
+renderBoard();
+$('#globalSearch').value=state.ui.search||'';
+$('#contentScroll').scrollTop=state.ui.contentTop||0;
+})();
+</script>
+</body>
+</html>

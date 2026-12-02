@@ -1,22 +1,20 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Nook",
+  "productName": "Nook Bookmarks",
   "version": "1.0.0",
-  "identifier": "com.nook.library",
+  "identifier": "com.nook.bookmarks",
   "build": {
-    "frontendDist": "../src"
+    "frontendDist": "../dist"
   },
   "app": {
-    "withGlobalTauri": true,
     "windows": [
       {
         "title": "Nook — Your personal web library",
-        "width": 1280,
-        "height": 820,
-        "minWidth": 900,
-        "minHeight": 600,
-        "center": true,
-        "dragDropEnabled": false
+        "width": 1220,
+        "height": 800,
+        "minWidth": 420,
+        "minHeight": 560,
+        "resizable": true
       }
     ],
     "security": {
@@ -25,16 +23,12 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "msi"],
+    "targets": ["msi", "nsis"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.ico"
-    ],
-    "shortDescription": "Nook - Your personal web library",
-    "windows": {
-      "wix": { "language": "en-US" }
-    }
+    ]
   }
 }
